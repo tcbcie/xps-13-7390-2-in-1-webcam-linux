@@ -1,13 +1,13 @@
 pkgname=xps7390-webcam-dkms
 pkgver=0.1.0
-pkgrel=12
+pkgrel=13
 pkgdesc='Dell XPS 13 7390 2-in-1 IPU4P camera, CachyOS compatibility port'
 arch=('x86_64')
 license=('GPL-2.0-only')
 depends=('dkms' 'v4l-utils' 'v4l2loopback-dkms' 'clang' 'llvm')
 makedepends=('gcc' 'make')
 source=('camera-source.tar.gz')
-sha256sums=('563295419d4e4e5265746190c707775f372bb6b728d8f3200946c9d0ca4ad040')
+sha256sums=('5ddef7d1235a0d52e584ce6eb933774073b794155de70409ca5e889f6eb2c227')
 
 build() {
   make -C "$srcdir/camera/softisp"
@@ -29,6 +29,8 @@ package() {
   install -Dm644 /dev/stdin "$pkgdir/usr/lib/modprobe.d/xps7390-webcam.conf" <<'CONF'
 # Select the model-specific sensor driver, including during early boot.
 blacklist ov01a10
+# int346f supplies the sensor's power, clock and reset GPIO; load it first.
+softdep ov01a10_i346f pre: int346f
 CONF
   install -Dm644 /dev/stdin "$pkgdir/usr/lib/udev/rules.d/71-xps7390-webcam.rules" <<'RULES'
 # Gaze trusts the /dev/video57 relay only if the seat user cannot inject frames

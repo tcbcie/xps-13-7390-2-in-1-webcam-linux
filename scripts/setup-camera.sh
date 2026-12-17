@@ -12,6 +12,15 @@ modprobe int346f
 modprobe ov01a10-i346f
 modprobe intel-ipu4p
 modprobe intel-ipu4p-isys
+
+# If the sensor probed before int346f powered it (older driver builds), the
+# probe failed for good. int346f is loaded now, so probe it again.
+for client in /sys/bus/i2c/devices/i2c-OVTI01A0:*; do
+  [[ -e "$client" && ! -e "$client/driver" ]] || continue
+  echo "Probing $(basename "$client") again" >&2
+  echo "$(basename "$client")" > /sys/bus/i2c/drivers_probe || true
+done
+
 modprobe v4l2loopback video_nr=57 card_label="XPS Front Camera" exclusive_caps=1
 
 media=""
@@ -30,7 +39,12 @@ if [[ -z "$media" ]]; then
   exit 1
 fi
 
-sensor=$(media-ctl -d "$media" -p | sed -nE 's/.*entity [0-9]+: (ov01a10[^ ]* [^ ]+) \(.*/\1/p')
+sensor=""
+for _ in $(seq 1 25); do
+  sensor=$(media-ctl -d "$media" -p | sed -nE 's/.*entity [0-9]+: (ov01a10[^ ]* [^ ]+) \(.*/\1/p')
+  [[ -n "$sensor" ]] && break
+  sleep 0.2
+done
 [[ -n "$sensor" && "$sensor" != *$'\n'* ]] || { echo "Expected one OV01A10 sensor"; exit 1; }
 format=SBGGR10_1X10/1280x800
 media-ctl -d "$media" -V "\"$sensor\":0 [fmt:$format]"
